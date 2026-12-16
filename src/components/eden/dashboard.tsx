@@ -64,6 +64,7 @@ interface StatsIncident {
   injured: number
   deceased: number
   startDate: string
+  createdAt: string
   locationName: string | null
   lat: number | null
   lng: number | null
@@ -302,7 +303,7 @@ function DashboardContent({ data, onNavigate }: { data: StatsData; onNavigate?: 
   const personTotal = Object.values(personByStatus).reduce((s, v) => s + v, 0)
 
   const recentIncidents = [...incidents]
-    .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 5)
 
   const openShelters = (data.shelters ?? []).filter((s) => s.status !== 'closed')

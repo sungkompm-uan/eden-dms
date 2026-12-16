@@ -3,7 +3,7 @@
 // EDEN DMS — หน้าหลัก (SPA navigation ทุกโมดูลอยู่ใน route เดียว)
 import * as React from 'react'
 import { Shell, ModuleKey } from '@/components/eden/shell'
-import { useFetch } from '@/components/eden/shared'
+import { DATA_IMPORTED_EVENT, useFetch } from '@/components/eden/shared'
 import DashboardModule from '@/components/eden/dashboard'
 import AIAssistantModule from '@/components/eden/ai-assistant'
 import IncidentsModule from '@/components/eden/incidents'
@@ -56,7 +56,13 @@ export default function Page() {
   const [active, setActive] = React.useState<ModuleKey>('dashboard')
   const [user, setUser] = React.useState<CurrentUser | null>(null)
   const [authState, setAuthState] = React.useState<'checking' | 'ok'>('checking')
-  const { data } = useFetch<StatsKpis>('/api/stats')
+  const { data, refetch } = useFetch<StatsKpis>('/api/stats')
+
+  React.useEffect(() => {
+    const refreshStats = () => { refetch() }
+    window.addEventListener(DATA_IMPORTED_EVENT, refreshStats)
+    return () => window.removeEventListener(DATA_IMPORTED_EVENT, refreshStats)
+  }, [refetch])
 
   // ตรวจ session จริงกับเซิร์ฟเวอร์ (P1: G1) — ไม่ผ่าน → ส่งไป /login
   React.useEffect(() => {

@@ -3,7 +3,7 @@
 // Task 29: port จากแผนปรับปรุง Sahana Eden บทที่ 11
 //   - PDPA consent บังคับ → 403 ถ้าไม่ยินยอม
 //   - rate limit 10 ครั้ง/นาที/ผู้ใช้ (เสียงหนักกว่า — แผนบทที่ 11.3)
-//   - ASR (z-ai audio.asr) → transcript → LLM แยกฟิลด์ (JSON, conservative)
+//   - ASR/LLM → transcript → แยกฟิลด์ (JSON, conservative)
 //   - เสียงไม่เก็บในระบบเด็ดขาด — แปลงแล้วทิ้ง (PDPA)
 //   - ผู้ใช้ตรวจ/แก้ฟิลด์ก่อนบันทึกจริง (human-in-the-loop — ADR 0004)
 // ============================================================

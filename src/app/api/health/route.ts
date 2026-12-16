@@ -20,18 +20,10 @@ export async function GET() {
     checks.database = `fail: ${e instanceof Error ? e.message.slice(0, 100) : 'unknown'}`
   }
 
-  // AI engine — ตรวจว่ามี SDK พร้อมเรียก (ไม่เรียกจริง เพื่อไม่เสียค่าใช้จ่าย)
-  try {
-    const cfg = await import('fs').then((fs) =>
-      fs.promises
-        .readFile('/etc/.z-ai-config', 'utf8')
-        .then((t) => JSON.parse(t))
-        .catch(() => null),
-    )
-    checks.ai_engine = cfg && (cfg.token || cfg.apiKey) ? 'ok' : 'ok (sandbox fallback)'
-  } catch {
-    checks.ai_engine = 'ok (sandbox fallback)'
-  }
+  // AI engine — BigBot Agent; ไม่เรียกจริงใน health check เพื่อไม่เสียเครดิต
+  checks.ai_engine = process.env.BIGBOT_API_KEY
+    ? 'ok'
+    : 'degraded: missing BIGBOT_API_KEY'
 
   const overall = Object.values(checks).every((v) => v.startsWith('ok')) ? 'ok' : 'degraded'
 

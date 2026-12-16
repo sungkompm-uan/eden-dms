@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
       alerts,
       reports,
     ] = await Promise.all([
-      db.incident.findMany({ select: { id: true, code: true, title: true, type: true, severity: true, status: true, affectedPeople: true, injured: true, deceased: true, startDate: true, locationName: true, lat: true, lng: true } }),
+      db.incident.findMany({ select: { id: true, code: true, title: true, type: true, severity: true, status: true, affectedPeople: true, injured: true, deceased: true, startDate: true, createdAt: true, locationName: true, lat: true, lng: true } }),
       db.incident.count({ where: { status: { in: ['active', 'monitoring'] } } }),
       db.person.findMany({ select: { status: true, gender: true, age: true } }),
       db.person.count({ where: { status: 'missing' } }),

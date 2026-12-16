@@ -13,6 +13,8 @@ import {
 import { cn } from '@/lib/utils'
 import { Option, optBadge, optLabel } from '@/lib/constants'
 
+export const DATA_IMPORTED_EVENT = 'eden:data-imported'
+
 // ===== Data fetching hook =====
 export function useFetch<T>(url: string | null, deps: unknown[] = []) {
   const [data, setData] = React.useState<T | null>(null)

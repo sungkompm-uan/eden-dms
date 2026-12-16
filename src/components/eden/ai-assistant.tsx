@@ -20,7 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 import { fmtNum } from '@/lib/constants'
-import { useFetch } from './shared'
+import { DATA_IMPORTED_EVENT, useFetch } from './shared'
 import { useToast } from '@/hooks/use-toast'
 
 // ---------- types ----------
@@ -72,6 +72,35 @@ interface ImportResultSummary {
   skipped: number
   failed: ImportRowError[]
   createdNames: string[]
+}
+
+function inferSearchModule(query: string): string {
+  if (/(ศูนย์พักพิง|จุดพักพิง|ที่พักพิง)/.test(query)) return 'shelters'
+  if (/(คลังสินค้า|คลังสิ่งของ|เวชภัณฑ์)/.test(query)) return 'inventoryItems'
+  if (/(คำขอความช่วยเหลือ|คำร้องขอ|ขอความช่วยเหลือ)/.test(query)) return 'aidRequests'
+  if (/(สถานการณ์|เหตุการณ์|ภัยพิบัติ|น้ำท่วม|อุทกภัย|พายุ|แผ่นดินไหว|ไฟป่า|ภัยแล้ง|ดินถล่ม)/.test(query)) return 'incidents'
+  return ''
+}
+
+function importResultTitle(result: ImportResultSummary): string {
+  if (result.created > 0 && result.failed.length > 0) {
+    return `นำเข้าสำเร็จ ${result.created} รายการ (ล้มเหลว ${result.failed.length})`
+  }
+  if (result.created > 0) return `นำเข้าสู่ระบบสำเร็จ ${result.created} รายการ`
+  if (result.skipped > 0 && result.failed.length === 0) {
+    return `ไม่พบข้อมูลใหม่ (รายการซ้ำ ${result.skipped} รายการ)`
+  }
+  return 'นำเข้าข้อมูลไม่สำเร็จ'
+}
+
+function importResultDescription(result: ImportResultSummary): string {
+  const details = [
+    result.moduleLabel,
+    result.fileName,
+    result.skipped > 0 ? `ข้าม ${result.skipped} รายการ` : '',
+    result.failed.length > 0 ? `ล้มเหลว ${result.failed.length} รายการ` : '',
+  ].filter(Boolean)
+  return details.join(' — ')
 }
 
 interface ChatMsg {
@@ -177,12 +206,13 @@ const WELCOME: ChatMsg = {
 
 const QUICK_PROMPTS: { text: string; web?: boolean }[] = [
   { text: 'สรุปสถานการณ์ภัยพิบัติที่กำลังดำเนินการอยู่ในระบบตอนนี้ พร้อมความเสี่ยงที่ควรเฝ้าระวัง' },
-  { text: 'สินค้าในคลังที่ต่ำกว่าจุดต่ำมีอะไรบ้าง ควรเติมสต๊อกตามลำดับความสำคัญอย่างไร' },
-  { text: 'ศูนย์พักพิงตอนนี้รองรับผู้ประสบภัยได้อีกกี่คน และมีแห่งไหนใกล้เต็มความจุ', web: true },
-  { text: 'ข่าวสถานการณ์น้ำท่วมประเทศไทยล่าสุดมีอะไรบ้าง', web: true },
-  { text: 'จะนำเข้าไฟล์ข้อมูลภายนอก (CSV/Excel) เข้าสู่โมดูลต่าง ๆ ในระบบได้อย่างไร รองรับโมดูลใดบ้าง' },
-  { text: 'ค้นหาข้อมูลน้ำท่วมนครสวรรค์ ห้วง 6-7 ต.ค. 69 แล้วนำเข้าระบบ', web: true },
-  { text: 'ค้นหาศูนย์พักพิงน้ำท่วมล่าสุดในพระนครศรีอยุธยา แล้วนำเข้าโมดูลศูนย์พักพิง', web: true },
+  { text: 'ประกาศเตือนภัยพายุและฝนหนักล่าสุดในประเทศไทย มีพื้นที่ใดต้องเฝ้าระวังบ้าง', web: true },
+  { text: 'สรุปสถานการณ์น้ำท่วมล่าสุดในภาคเหนือ พร้อมแหล่งข้อมูลจากหน่วยงานทางการ', web: true },
+  { text: 'มีรายงานแผ่นดินไหวหรืออาฟเตอร์ช็อกที่ควรติดตามในประเทศไทยและประเทศใกล้เคียงหรือไม่', web: true },
+  { text: 'ค้นหาข่าวไฟป่าและสถานการณ์ฝุ่น PM2.5 ล่าสุดในภาคเหนือ พร้อมข้อแนะนำสำหรับประชาชน', web: true },
+  { text: 'ศูนย์พักพิงใดในระบบใกล้เต็มความจุ และมีทรัพยากรจำเป็นรายการใดที่ควรเร่งจัดส่ง' },
+  { text: 'ค้นหาประกาศศูนย์พักพิงและจุดช่วยเหลือผู้ประสบภัยน้ำท่วมล่าสุดในจังหวัดเชียงราย แล้วนำเข้าระบบ', web: true },
+  { text: 'ค้นหารายงานสถานการณ์น้ำท่วมและพื้นที่ได้รับผลกระทบจากหน่วยงานทางการ แล้วนำเข้าระบบ', web: true },
 ]
 
 // โมดูลเป้าหมายสำหรับแผงเงื่อนไข (11 โมดูลที่รองรับการนำเข้า)
@@ -318,7 +348,7 @@ export default function AIAssistantModule() {
             province: condProvince,
             from: condFrom,
             to: condTo,
-            module: condModule,
+            module: condModule || inferSearchModule(q),
             readPages: condReadPages,
           }),
         },
@@ -622,12 +652,11 @@ export default function AIAssistantModule() {
                     <ImportPreviewCard
                       data={m.importData}
                       onImported={(r) => {
+                        if (r.created > 0) window.dispatchEvent(new Event(DATA_IMPORTED_EVENT))
                         toast({
-                          title: r.failed.length > 0
-                            ? `นำเข้าสำเร็จ ${r.created} รายการ (ล้มเหลว ${r.failed.length})`
-                            : `นำเข้าสู่ระบบสำเร็จ ${r.created} รายการ`,
-                          description: `${r.moduleLabel} — ${r.fileName}`,
-                          variant: r.created === 0 && r.failed.length > 0 ? 'destructive' : 'default',
+                          title: importResultTitle(r),
+                          description: importResultDescription(r),
+                          variant: r.created === 0 || r.failed.length > 0 ? 'destructive' : 'default',
                         })
                       }}
                     />
@@ -639,12 +668,11 @@ export default function AIAssistantModule() {
                       key={`${m.id}-grp-${i}`}
                       data={g}
                       onImported={(r) => {
+                        if (r.created > 0) window.dispatchEvent(new Event(DATA_IMPORTED_EVENT))
                         toast({
-                          title: r.failed.length > 0
-                            ? `นำเข้าสำเร็จ ${r.created} รายการ (ล้มเหลว ${r.failed.length})`
-                            : `นำเข้าสู่ระบบสำเร็จ ${r.created} รายการ`,
-                          description: `${r.moduleLabel} — ${r.fileName}`,
-                          variant: r.created === 0 && r.failed.length > 0 ? 'destructive' : 'default',
+                          title: importResultTitle(r),
+                          description: importResultDescription(r),
+                          variant: r.created === 0 || r.failed.length > 0 ? 'destructive' : 'default',
                         })
                       }}
                     />
@@ -744,9 +772,9 @@ export default function AIAssistantModule() {
                 </span>
               </label>
               <label className="flex cursor-pointer items-center gap-2">
-                <Switch checked={useWeb} onCheckedChange={setUseWeb} aria-label="ค้นหาข้อมูลภายนอก" />
+                <Switch checked={useWeb} onCheckedChange={setUseWeb} aria-label="ค้นหาข่าวและข้อมูลภัยพิบัติจากเว็บภายนอก" />
                 <span className={cn('flex items-center gap-1.5 text-xs font-medium', useWeb ? 'text-sky-700' : 'text-slate-400')}>
-                  <Globe className="h-3.5 w-3.5" /> ค้นหาข้อมูลภายนอก
+                  <Globe className="h-3.5 w-3.5" /> ค้นหาข่าว/ข้อมูลภัยพิบัติจากเว็บ
                 </span>
               </label>
               <Button
@@ -905,7 +933,7 @@ export default function AIAssistantModule() {
                 >
                   <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
                   <span className="min-w-0">{p.text}</span>
-                  {p.web && <Badge variant="outline" className="ml-auto shrink-0 border-sky-200 px-1.5 py-0 text-[9px] text-sky-600">เว็บ</Badge>}
+                  {p.web && <Badge variant="outline" className="ml-auto shrink-0 border-sky-200 px-1.5 py-0 text-[9px] text-sky-600">เว็บ/หน่วยงาน</Badge>}
                 </button>
               ))}
             </CardContent>
